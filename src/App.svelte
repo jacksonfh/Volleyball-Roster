@@ -9,12 +9,12 @@
       nodes: [
         { id: '1', x: 200, y: 320, player: 'Tim', serveSpot: true },
         { id: '2', x: 80, y: 320, player: 'Paige' },
-        { id: '3', x: 80, y: 150, player: 'Haley' },
+        { id: '3', x: 80, y: 150, player: 'Hailey' },
         { id: '4', x: 200, y: 150, player: 'Rick' },
         { id: '5', x: 320, y: 150, player: 'Dean' },
         { id: '6', x: 320, y: 320, player: 'Tucker' },
         { id: '7', x: 60, y: 550, player: 'Angel' },
-        { id: '8', x: 160, y: 550, player: 'Kelly' },
+        { id: '8', x: 160, y: 550, player: 'Kellie' },
         { id: '9', x: 280, y: 550, player: 'Jackson' }
       ],
       links: [
@@ -29,12 +29,12 @@
       nodes: [
         { id: '1', x: 200, y: 360, player: 'Tim', serveSpot: true },
         { id: '2', x: 50, y: 235, player: 'Paige' },
-        { id: '3', x: 200, y: 100, player: 'Haley' },
+        { id: '3', x: 200, y: 100, player: 'Hailey' },
         { id: '4', x: 350, y: 235, player: 'Rick' },
         { id: '5', x: 350, y: 550, player: 'Dean' },
         { id: '6', x: 275, y: 675, player: 'Tucker' },
         { id: '7', x: 50, y: 550, player: 'Angel' },
-        { id: '8', x: 125, y: 675, player: 'Kelly' },
+        { id: '8', x: 125, y: 675, player: 'Kellie' },
         { id: '9', x: 200, y: 550, player: 'Jackson' }
       ],
       links: [
