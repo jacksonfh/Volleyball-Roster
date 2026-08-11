@@ -3,7 +3,7 @@
 
   let svgElement;
 
-  // 1. PRESET DATA (Coordinates & Links for different court sizes)
+  // 1. PRESET DATA (Updated with your custom setups)
   const presets = {
     '6on': {
       nodes: [
@@ -18,12 +18,11 @@
         { id: '9', x: 280, y: 550, player: 'Jackson' }
       ],
       links: [
-        { from: '2', to: '3' }, { from: '3', to: '4' }, 
-        { from: '6', to: '9' }, { from: '9', to: '8' },
-        { from: '8', to: '7' }, { from: '7', to: '1' },
-        { from: '1', to: '2' }, { from: '2', to: '3' },
+        { from: '1', to: '2' }, { from: '2', to: '3' }, 
         { from: '3', to: '4' }, { from: '4', to: '5' },
-        { from: '5', to: '6'}
+        { from: '5', to: '6' }, { from: '6', to: '9' },
+        { from: '9', to: '8' }, { from: '8', to: '7' },
+        { from: '7', to: '1' }
       ]
     },
     '4on': {
@@ -39,12 +38,11 @@
         { id: '9', x: 200, y: 550, player: 'Jackson' }
       ],
       links: [
-        { from: '2', to: '3' }, { from: '3', to: '4' }, 
-        { from: '6', to: '9' }, { from: '9', to: '8' },
-        { from: '8', to: '7' }, { from: '7', to: '1' },
-        { from: '1', to: '2' }, { from: '2', to: '3' },
+        { from: '1', to: '2' }, { from: '2', to: '3' }, 
         { from: '3', to: '4' }, { from: '4', to: '5' },
-        { from: '5', to: '6'}
+        { from: '5', to: '6' }, { from: '6', to: '9' },
+        { from: '9', to: '8' }, { from: '8', to: '7' },
+        { from: '7', to: '1' }
       ]
     },
     '2on': {
@@ -61,7 +59,6 @@
     }
   };
 
-  // Default to 6on
   let nodes = JSON.parse(JSON.stringify(presets['6on'].nodes));
   let links = JSON.parse(JSON.stringify(presets['6on'].links));
   let selectedPreset = '6on';
@@ -85,7 +82,6 @@
   // 3. CORE LOGIC
   function loadPreset(type) {
     const preset = presets[type];
-    // Preserve existing player names so they aren't lost when changing court size
     const currentNames = nodes.map(n => n.player);
     
     nodes = preset.nodes.map((n, i) => ({
@@ -105,7 +101,6 @@
     nodes = nodes.map(n => ({ ...n, player: nextPlayers[n.id] }));
   }
 
-  // Generates serving order by tracing arrows backward from the serving spot
   function getServingOrder() {
     let roster = [];
     let startNode = nodes.find(n => n.serveSpot) || nodes[0];
@@ -121,17 +116,20 @@
       roster.push(node);
       visited.add(currentId);
 
-      // Look for the link pointing TO this node to find who serves next
       let prevLink = links.find(l => l.to === currentId);
       currentId = prevLink ? prevLink.from : null;
     }
 
-    // Append any unconnected nodes at the end
     nodes.forEach(n => {
       if (!visited.has(n.id)) roster.push(n);
     });
 
     return roster;
+  }
+
+  // New function for updating names directly from the roster view
+  function updateRosterName(id, newName) {
+    nodes = nodes.map(n => n.id === id ? { ...n, player: newName } : n);
   }
 
   function getSVGCoordinates(e) {
@@ -216,11 +214,9 @@
   function savePlayerName() {
     if (editingNode) {
       nodes = nodes.map(n => {
-        // Apply changes to the edited node
         if (n.id === editingNode.id) {
           return { ...n, player: editNameValue, serveSpot: editServeSpotValue };
         }
-        // If this one is set as the new serve spot, remove the star from others
         if (editServeSpotValue && n.id !== editingNode.id) {
           return { ...n, serveSpot: false };
         }
@@ -248,16 +244,16 @@
     
     <div class="controls-row">
       <select bind:value={selectedPreset} on:change={(e) => loadPreset(e.target.value)} class="preset-select">
-        <option value="6on">Court Layout: 6 vs 6</option>
-        <option value="4on">Court Layout: 4 vs 4</option>
-        <option value="2on">Court Layout: 2 vs 2</option>
+        <option value="6on">Court Layout: 6 on</option>
+        <option value="4on">Court Layout: 4 on</option>
+        <option value="2on">Court Layout: 2 on</option>
       </select>
 
       {#if mode === 'link'}
-        <button on:click={() => links = links.slice(0, -1)} class="icon-btn">↩</button>
+        <button on:click={() => links = links.slice(0, -1)} class="icon-btn">↩️</button>
         <button on:click={() => links = []} class="icon-btn danger">Clear</button>
       {:else if mode === 'move' || mode === 'edit'}
-        <button on:click={addNode} class="icon-btn success">＋ Add</button>
+        <button on:click={addNode} class="icon-btn success">➕ Add</button>
       {/if}
     </div>
   </div>
@@ -321,7 +317,6 @@
           <circle r="32" fill="white" stroke={hoveredTargetId === node.id ? "#10b981" : linkingFrom?.id === node.id ? "#007bff" : mode === 'erase' ? "#ef4444" : "#333"} stroke-width="3" />
           <text y="5" text-anchor="middle" class="player-name">{node.player}</text>
           
-          <!-- Server Star Indicator -->
           {#if node.serveSpot}
             <text x="24" y="-22" font-size="22" pointer-events="none">⭐</text>
           {/if}
@@ -341,16 +336,16 @@
   <!-- Bottom Navigation -->
   <div class="bottom-nav">
     <label class="nav-item {mode === 'move' ? 'active' : ''}">
-      <input type="radio" bind:group={mode} value="move" on:change={() => linkingFrom = null}> ✥ Move
+      <input type="radio" bind:group={mode} value="move" on:change={() => linkingFrom = null}> ✋ Move
     </label>
     <label class="nav-item {mode === 'link' ? 'active' : ''}">
-      <input type="radio" bind:group={mode} value="link"> ↗ Order
+      <input type="radio" bind:group={mode} value="link"> ↗️ Order
     </label>
     <label class="nav-item {mode === 'edit' ? 'active' : ''}">
-      <input type="radio" bind:group={mode} value="edit" on:change={() => linkingFrom = null}> ✎ Edit
+      <input type="radio" bind:group={mode} value="edit" on:change={() => linkingFrom = null}> ✏️ Edit
     </label>
     <label class="nav-item {mode === 'erase' ? 'active delete-tab' : ''}">
-      <input type="radio" bind:group={mode} value="erase" on:change={() => linkingFrom = null}> 🗑 Erase
+      <input type="radio" bind:group={mode} value="erase" on:change={() => linkingFrom = null}> 🗑️ Erase
     </label>
   </div>
 
@@ -377,21 +372,30 @@
     </div>
   {/if}
 
-  <!-- Roster/Serving Order Modal -->
+  <!-- Editable Roster/Serving Order Modal -->
   {#if showRoster}
     <div class="modal-backdrop" role="presentation" on:click={() => showRoster = false}>
       <!-- svelte-ignore a11y_interactive_supports_focus -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <div class="modal roster-modal" role="dialog" aria-modal="true" on:click|stopPropagation>
         <h3>Serving Order</h3>
-        <p class="subtitle">Chronological order based on arrows.</p>
+        <p class="subtitle">Edit names below to update your roster.</p>
         
         <ol class="roster-list">
-          {#each getServingOrder() as node}
+          {#each getServingOrder() as node (node.id)}
             <li>
-              <span class="roster-name">{node.player}</span>
-              {#if node.serveSpot} <span class="badge server">⭐ Serving</span> {/if}
-              {#if node.y > 450} <span class="badge bench">Bench</span> {/if}
+              <div class="roster-item-row">
+                <input 
+                  type="text" 
+                  class="roster-inline-input"
+                  value={node.player} 
+                  on:input={(e) => updateRosterName(node.id, e.target.value)}
+                />
+                <div class="roster-badges">
+                  {#if node.serveSpot} <span class="badge server">⭐ Server</span> {/if}
+                  {#if node.y > 450} <span class="badge bench">Bench</span> {/if}
+                </div>
+              </div>
             </li>
           {/each}
         </ol>
@@ -414,7 +418,6 @@
 
   .app-container { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 
-  /* Double-Row Top Controls */
   .top-controls {
     background: white; box-shadow: 0 2px 5px rgba(0,0,0,0.1);
     z-index: 10; padding: 12px; display: flex; flex-direction: column; gap: 10px;
@@ -435,12 +438,17 @@
   .icon-btn.danger { background: #fee2e2; color: #ef4444; }
   .icon-btn.success { background: #d1fae5; color: #059669; }
 
+  /* Desktop height fix implemented here */
   .court-wrapper {
     flex: 1; overflow: hidden; background-color: #ffe8cc;
     border-top: 4px solid #ff9900; border-bottom: 4px solid #ff9900;
-    display: flex; justify-content: center;
+    display: flex; justify-content: center; align-items: center;
+    padding: 10px; box-sizing: border-box;
   }
-  .court { width: 100%; max-width: 500px; height: 100%; touch-action: none; outline: none; }
+  .court { 
+    width: 100%; max-width: 500px; height: 100%; max-height: 100%; 
+    touch-action: none; outline: none; 
+  }
 
   .player-name { font-weight: bold; font-size: 14px; user-select: none; pointer-events: none; }
   .node-group { outline: none; }
@@ -488,14 +496,28 @@
   .cancel-btn { background: #f1f5f9; color: #475569; padding: 10px 16px;}
   .save-btn { background: #2563eb; color: white; padding: 10px 16px;}
 
-  /* Roster specific styles */
+  /* Editable Roster Styles */
   .roster-list {
     margin: 0 0 20px 0; padding-left: 25px; max-height: 50vh; overflow-y: auto; font-size: 16px; color: #0f172a;
   }
-  .roster-list li { padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
+  .roster-list li { padding: 8px 0; border-bottom: 1px solid #e2e8f0; }
   .roster-list li:last-child { border-bottom: none; }
-  .roster-name { font-weight: 600; }
-  .badge { font-size: 11px; padding: 3px 6px; border-radius: 6px; margin-left: 8px; vertical-align: middle; font-weight: 600;}
+  
+  .roster-item-row { display: flex; flex-direction: column; gap: 4px; }
+  
+  /* Strip default input styling for inline look */
+  .roster-inline-input {
+    border: 1px solid transparent !important;
+    background: transparent;
+    font-size: 16px; font-weight: 600; color: #0f172a;
+    padding: 4px 8px !important; margin: 0 !important;
+    border-radius: 4px !important;
+  }
+  .roster-inline-input:hover { border-color: #e2e8f0 !important; }
+  .roster-inline-input:focus { border-color: #2563eb !important; background: white; outline: none;}
+
+  .roster-badges { display: flex; gap: 5px; padding-left: 8px; }
+  .badge { font-size: 11px; padding: 3px 6px; border-radius: 6px; font-weight: 600;}
   .badge.server { background: #fef08a; color: #854d0e; }
   .badge.bench { background: #e2e8f0; color: #475569; }
 </style>
