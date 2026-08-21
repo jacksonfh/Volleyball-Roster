@@ -78,6 +78,54 @@
   let links = JSON.parse(JSON.stringify(presets['6on'].links));
   let selectedPreset = '6on';
 
+  // NEW: History state for universal Undo
+  let history = [];
+
+  // NEW: Reactive loop validation
+  $: isValidRotation = checkValidRotation(links);
+
+  function checkValidRotation(currentLinks) {
+    if (!currentLinks || currentLinks.length === 0) return false;
+
+    const fromCounts = {};
+    const toCounts = {};
+
+    for (let link of currentLinks) {
+      fromCounts[link.from] = (fromCounts[link.from] || 0) + 1;
+      toCounts[link.to] = (toCounts[link.to] || 0) + 1;
+    }
+
+    const fromKeys = Object.keys(fromCounts);
+    const toKeys = Object.keys(toCounts);
+
+    // Mismatch means someone receives a rotation but doesn't send one (or vice versa)
+    if (fromKeys.length !== toKeys.length) return false;
+
+    for (let key of fromKeys) {
+      // If any spot has >1 incoming/outgoing arrow, or misses an outgoing arrow, it's invalid
+      if (fromCounts[key] > 1 || !toCounts[key] || toCounts[key] > 1) return false;
+    }
+
+    return true;
+  }
+
+  function saveState() {
+    history.push({
+      nodes: JSON.parse(JSON.stringify(nodes)),
+      links: JSON.parse(JSON.stringify(links))
+    });
+    if (history.length > 50) history.shift(); // Keep memory clean
+    history = history; 
+  }
+
+  function undo() {
+    if (history.length === 0) return;
+    const previousState = history.pop();
+    nodes = previousState.nodes;
+    links = previousState.links;
+    history = history; 
+  }
+
   // Check for shared data on load
   onMount(() => {
     const params = new URLSearchParams(window.location.search);
@@ -115,7 +163,8 @@
 
   // 3. CORE LOGIC
   function loadPreset(type) {
-    if (type === 'custom') return; // Don't load anything if selecting the hidden custom option
+    if (type === 'custom') return; 
+    saveState(); // Save state before loading preset
     const preset = presets[type];
     
     let currentNames = nodes.map(n => n.player);
@@ -154,6 +203,7 @@
   }
 
   function rotateLineup() {
+    saveState(); // Save state before rotating
     const nextPlayers = {};
     nodes.forEach(n => { nextPlayers[n.id] = n.player; });
     links.forEach(link => {
@@ -187,6 +237,7 @@
   }
 
   function updateRosterName(id, newName) {
+    saveState(); // Save state before typing in roster
     nodes = nodes.map(n => n.id === id ? { ...n, player: newName } : n);
   }
 
@@ -222,6 +273,7 @@
     if (e.target && e.target.setPointerCapture) e.target.setPointerCapture(e.pointerId); 
 
     if (mode === 'structure') {
+      saveState(); // Save before dragging structure
       draggingNode = node;
     } 
     else if (mode === 'lineup') {
@@ -232,6 +284,7 @@
       else finishLink(node.id);
     } 
     else if (mode === 'erase') {
+      saveState(); // Save before erasing
       nodes = nodes.filter(n => n.id !== node.id);
       links = links.filter(l => l.from !== node.id && l.to !== node.id);
     }
@@ -271,12 +324,16 @@
     const isTap = dist < 10; 
 
     if (mode === 'structure' && draggingNode) {
-      if (isTap) openEditModal(draggingNode);
+      if (isTap) {
+        history.pop(); // Remove the state we saved if it was just a tap
+        openEditModal(draggingNode);
+      }
       draggingNode = null;
     }
 
     if (mode === 'lineup' && draggingPlayerNode) {
       if (hoveredTargetId && hoveredTargetId !== draggingPlayerNode.id) {
+        saveState(); // Save state before swapping players
         const targetNode = nodes.find(n => n.id === hoveredTargetId);
         const tempName = draggingPlayerNode.player;
         draggingPlayerNode.player = targetNode.player;
@@ -296,6 +353,7 @@
 
   function finishLink(targetId) {
     if (linkingFrom && linkingFrom.id !== targetId) {
+      saveState(); // Save state before drawing arrow
       links = links.filter(l => l.from !== linkingFrom.id);
       links = [...links, { from: linkingFrom.id, to: targetId }];
     }
@@ -304,11 +362,15 @@
   }
 
   function deleteLink(linkToRemove) {
-    if (mode === 'erase') links = links.filter(l => l !== linkToRemove);
+    if (mode === 'erase') {
+      saveState(); // Save state before deleting arrow
+      links = links.filter(l => l !== linkToRemove);
+    }
   }
 
   function savePlayerName() {
     if (editingNode) {
+      saveState(); // Save state before editing a node via modal
       nodes = nodes.map(n => {
         if (n.id === editingNode.id) {
           return { ...n, player: editNameValue, serveSpot: editServeSpotValue };
@@ -323,6 +385,7 @@
   }
 
   function addNode() {
+    saveState(); // Save state before adding a node
     nodes = [...nodes, { id: Date.now().toString(), x: 200, y: 550, player: 'New' }];
     mode = 'structure'; 
   }
@@ -343,9 +406,10 @@
         <option value="custom" style="display:none;">Custom Shared Lineup</option>
       </select>
       
+      <button on:click={undo} class="icon-btn" style="opacity: {history.length === 0 ? 0.5 : 1}; pointer-events: {history.length === 0 ? 'none' : 'auto'};">↩ Undo</button>
+      
       {#if mode === 'arrows'}
-        <button on:click={() => links = links.slice(0, -1)} class="icon-btn">↩</button>
-        <button on:click={() => links = []} class="icon-btn danger">Clear</button>
+        <button on:click={() => { saveState(); links = []; }} class="icon-btn danger">Clear</button>
       {:else}
         <button on:click={addNode} class="icon-btn success">✚ Add</button>
       {/if}
@@ -462,7 +526,14 @@
       <div class="controls-row">
         <button on:click={() => showRoster = true} class="icon-btn roster-btn">☴ List</button>
         <button on:click={shareLineup} class="icon-btn share-btn">🌐︎ Share</button>
-        <button on:click={rotateLineup} class="rotate-btn">↻ Next Rotation</button>
+        <button 
+          on:click={rotateLineup} 
+          class="rotate-btn" 
+          disabled={!isValidRotation}
+          style="opacity: {isValidRotation ? 1 : 0.5}; cursor: {isValidRotation ? 'pointer' : 'not-allowed'};"
+        >
+          ↻ Rotate
+        </button>
       </div>
     </div>
 
@@ -573,7 +644,7 @@
   .controls-row { display: flex; gap: 10px; align-items: center; }
 
   .preset-select {
-    flex: 1; 
+    flex: 2; 
     min-width: 0; 
     padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1;
     font-size: 15px; font-weight: 500; color: #334155; background-color: #f8fafc;
@@ -597,10 +668,21 @@
     justify-content: center; 
     align-items: center; 
     gap: 6px; 
-    line-height: 1; /* Normalizes wonky unicode heights */
+    line-height: 1; 
   }
   .rotate-btn:active { background-color: #1d4ed8; }
-  
+
+  .icon-btn { 
+    padding: 14px 16px; 
+    font-size: 16px; 
+    flex: 1; 
+    display: flex; 
+    justify-content: center; 
+    align-items: center; 
+    gap: 6px; 
+    line-height: 1; 
+  }
+
   .roster-btn { 
     background: #64748b; 
     color: white; 
